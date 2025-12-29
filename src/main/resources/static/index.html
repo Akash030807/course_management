@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Course Management</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        :root {
+            --bg1:#020617;
+            --bg2:#0f172a;
+            --card: rgba(17,24,39,0.75);
+            --border: rgba(255,255,255,0.12);
+            --accent: linear-gradient(135deg,#38bdf8,#6366f1);
+            --danger:#ef4444;
+            --text:#e5e7eb;
+            --muted:#9ca3af;
+            font-family: Inter, system-ui, sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin:0;
+            min-height:100vh;
+            background:
+                radial-gradient(circle at top,#1e293b,transparent 60%),
+                linear-gradient(180deg,var(--bg1),var(--bg2));
+            color:var(--text);
+        }
+
+        .container {
+            max-width:1100px;
+            margin:auto;
+            padding:40px 20px;
+        }
+
+        header {
+            text-align:center;
+            margin-bottom:40px;
+        }
+
+        header h1 {
+            font-size:2.6rem;
+            background:var(--accent);
+            -webkit-background-clip:text;
+            -webkit-text-fill-color:transparent;
+            margin-bottom:6px;
+        }
+
+        .card {
+            background:var(--card);
+            backdrop-filter: blur(14px);
+            border-radius:16px;
+            padding:24px;
+            margin-bottom:30px;
+            border:1px solid var(--border);
+            box-shadow:0 20px 40px rgba(0,0,0,0.6);
+        }
+
+        .card h3 {
+            margin-top:0;
+            margin-bottom:18px;
+            font-size:1.3rem;
+        }
+
+        .form-grid {
+            display:grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap:14px;
+        }
+
+        @media(max-width:768px){
+            .form-grid { grid-template-columns:1fr; }
+        }
+
+        input {
+            width:100%;
+            padding:14px;
+            border-radius:10px;
+            border:1px solid var(--border);
+            background:rgba(2,6,23,0.9);
+            color:var(--text);
+            font-size:1rem;
+            outline:none;
+        }
+
+        input:focus {
+            border-color:#38bdf8;
+        }
+
+        button {
+            padding:14px 22px;
+            border-radius:10px;
+            border:none;
+            cursor:pointer;
+            font-weight:700;
+            font-size:0.95rem;
+        }
+
+        .btn-primary {
+            background:var(--accent);
+            color:#020617;
+        }
+
+        .btn-danger {
+            background:var(--danger);
+            color:white;
+            padding:8px 14px;
+            border-radius:8px;
+        }
+
+        table {
+            width:100%;
+            border-collapse:collapse;
+            border-radius:12px;
+            overflow:hidden;
+        }
+
+        thead {
+            background:rgba(255,255,255,0.05);
+        }
+
+        th, td {
+            padding:14px 16px;
+            text-align:left;
+        }
+
+        th {
+            font-size:.9rem;
+            text-transform:uppercase;
+            color:var(--muted);
+        }
+
+        tbody tr {
+            border-bottom:1px solid var(--border);
+        }
+
+        tbody tr:hover {
+            background:rgba(255,255,255,0.04);
+        }
+
+        .actions button {
+            margin-right:6px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <header>
+        <h1>Course Management</h1>
+    </header>
+
+    <!-- ADD / EDIT COURSE -->
+    <div class="card">
+        <h3 id="formTitle">Add New Course</h3>
+        <div class="form-grid">
+            <input id="code" placeholder="Course Code (CS101)">
+            <input id="name" placeholder="Course Name">
+            <button class="btn-primary" id="submitBtn" onclick="saveCourse()">Add</button>
+        </div>
+    </div>
+
+    <!-- COURSE LIST -->
+    <div class="card">
+        <h3>Course List</h3>
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Course Code</th>
+                <th>Course Name</th>
+                <th>Actions</th>
+            </tr>
+            </thead>
+            <tbody id="courseTable"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+    const API = "http://localhost:8094/courses";
+    let editId = null;
+
+    async function loadCourses() {
+        const res = await fetch(API);
+        const data = await res.json();
+
+        const table = document.getElementById("courseTable");
+        table.innerHTML = "";
+
+        data.forEach(c => {
+            table.innerHTML += `
+                <tr>
+                    <td>${c.id}</td>
+                    <td>${c.courseCode}</td>
+                    <td>${c.courseName}</td>
+                    <td class="actions">
+                        <button onclick="startEdit(${c.id}, '${c.courseCode}', '${c.courseName}')">Edit</button>
+                        <button class="btn-danger" onclick="deleteCourse(${c.id})">Delete</button>
+                    </td>
+                </tr>
+            `;
+        });
+    }
+
+    function startEdit(id, code, name) {
+        document.getElementById("code").value = code;
+        document.getElementById("name").value = name;
+        document.getElementById("submitBtn").innerText = "Update";
+        document.getElementById("formTitle").innerText = "Edit Course";
+        editId = id;
+    }
+
+    async function saveCourse() {
+        const courseCode = document.getElementById("code").value.trim();
+        const courseName = document.getElementById("name").value.trim();
+
+        if (!courseCode || !courseName) {
+            alert("Both fields are required");
+            return;
+        }
+
+        if (editId === null) {
+            // ADD
+            await fetch(API, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ courseCode, courseName })
+            });
+        } else {
+            // UPDATE
+            await fetch(`${API}/${editId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ courseCode, courseName })
+            });
+            editId = null;
+            document.getElementById("submitBtn").innerText = "Add";
+            document.getElementById("formTitle").innerText = "Add New Course";
+        }
+
+        document.getElementById("code").value = "";
+        document.getElementById("name").value = "";
+
+        loadCourses();
+    }
+
+    async function deleteCourse(id) {
+        await fetch(`${API}/${id}`, { method: "DELETE" });
+        loadCourses();
+    }
+
+    loadCourses();
+</script>
+
+</body>
+</html>
